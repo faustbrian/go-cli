@@ -64,6 +64,9 @@ func TestCompilePublishesAnImmutableOrderedCommandGraph(t *testing.T) {
 	if got, want := commandNames(children), []string{"inspect", "repair"}; !equalStrings(got, want) {
 		t.Fatalf("children = %v, want %v", got, want)
 	}
+	if len(children) != 2 {
+		t.Fatalf("children = %v, want two", children)
+	}
 	if !children[1].Experimental() {
 		t.Fatal("repair command is not marked experimental")
 	}
@@ -72,13 +75,16 @@ func TestCompilePublishesAnImmutableOrderedCommandGraph(t *testing.T) {
 	}
 
 	aliases := metadata.Aliases()
+	if len(aliases) == 0 {
+		t.Fatal("aliases are empty")
+	}
 	aliases[0] = "mutated"
 	children[0] = cli.CommandMetadata{}
-	if got := application.Root().Aliases()[0]; got != "t" {
+	if got := application.Root().Aliases(); len(got) == 0 || got[0] != "t" {
 		t.Fatalf("compiled aliases changed through returned slice: %q", got)
 	}
-	if got := application.Root().Children()[0].Name(); got != "inspect" {
-		t.Fatalf("compiled children changed through returned slice: %q", got)
+	if got := application.Root().Children(); len(got) == 0 || got[0].Name() != "inspect" {
+		t.Fatalf("compiled children changed through returned slice: %v", commandNames(got))
 	}
 
 	if err := root.AddSubcommands(cli.NewCommand("late")); err != nil {

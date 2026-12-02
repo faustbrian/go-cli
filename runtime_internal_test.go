@@ -336,7 +336,7 @@ func TestRunDefensiveAndHeadlessBoundaries(t *testing.T) {
 		t.Fatalf("canceled completion boundary = %#v", result)
 	}
 	middlewareApplication, err := Compile(NewCommand("tool", WithMiddleware(func(_ context.Context, _ CommandMetadata, next Next) error {
-		return next(nil)
+		return next(nil) //nolint:contextcheck // the test passes a nil context on purpose to prove the runtime rejects it.
 	})))
 	if err != nil {
 		t.Fatal(err)

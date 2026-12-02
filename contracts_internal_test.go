@@ -194,8 +194,16 @@ func TestCompileOptionsAndMetadataBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	metadata := application.Root().Children()[0]
-	if metadata.Name() != "child" || metadata.Aliases()[0] != "alias" || metadata.Summary() != "summary" || metadata.Description() != "description" || metadata.Examples()[0] != "example" || metadata.Documentation() != "docs" || !metadata.Hidden() || !metadata.Experimental() || metadata.Deprecated() != "deprecated" || metadata.Replacement() != "replacement" || len(metadata.Options()) != 1 {
+	children := application.Root().Children()
+	if len(children) != 1 {
+		t.Fatalf("children = %#v", children)
+	}
+	metadata := children[0]
+	aliases, examples := metadata.Aliases(), metadata.Examples()
+	if len(aliases) != 1 || len(examples) != 1 {
+		t.Fatalf("aliases = %v, examples = %v", aliases, examples)
+	}
+	if metadata.Name() != "child" || aliases[0] != "alias" || metadata.Summary() != "summary" || metadata.Description() != "description" || examples[0] != "example" || metadata.Documentation() != "docs" || !metadata.Hidden() || !metadata.Experimental() || metadata.Deprecated() != "deprecated" || metadata.Replacement() != "replacement" || len(metadata.Options()) != 1 {
 		t.Fatalf("metadata = %#v", metadata)
 	}
 	var nilApplication *Application

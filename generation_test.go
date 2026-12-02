@@ -203,15 +203,23 @@ func TestEnumContractsAreValidatedAndPublished(t *testing.T) {
 	if got := manifest.Commands[0].Options[1].AllowedValues; len(got) != 0 {
 		t.Fatalf("secret manifest allowed values = %v, want redacted", got)
 	}
-	metadata := application.Root().Children()[0].Options()[0]
+	children := application.Root().Children()
+	if len(children) == 0 {
+		t.Fatal("root has no children")
+	}
+	options := children[0].Options()
+	if len(options) < 3 {
+		t.Fatalf("first child options = %v, want three", options)
+	}
+	metadata := options[0]
 	if got := metadata.AllowedValues(); !reflect.DeepEqual(got, []string{"safe", "fast"}) {
 		t.Fatalf("metadata allowed values = %v", got)
 	}
-	secretMetadata := application.Root().Children()[0].Options()[1]
+	secretMetadata := options[1]
 	if got := secretMetadata.AllowedValues(); len(got) != 0 {
 		t.Fatalf("secret metadata allowed values = %v, want redacted", got)
 	}
-	if got := application.Root().Children()[0].Options()[2].Format(); got != time.RFC1123 {
+	if got := options[2].Format(); got != time.RFC1123 {
 		t.Fatalf("metadata format = %q", got)
 	}
 	markdown, err := application.Markdown()
