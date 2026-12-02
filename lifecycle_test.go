@@ -435,7 +435,7 @@ func TestLifecycleContextErrorsRemainDeterministic(t *testing.T) {
 			"tool",
 			cli.WithMiddleware(
 				func(_ context.Context, _ cli.CommandMetadata, next cli.Next) error {
-					return next(nil)
+					return next(nil) //nolint:contextcheck // the test passes a nil context on purpose to prove Run rejects it.
 				},
 				func(ctx context.Context, _ cli.CommandMetadata, next cli.Next) error {
 					return next(ctx)
@@ -456,8 +456,8 @@ func TestLifecycleContextErrorsRemainDeterministic(t *testing.T) {
 		application, err := cli.Compile(cli.NewCommand(
 			"tool",
 			cli.WithMiddleware(
-				func(_ context.Context, _ cli.CommandMetadata, next cli.Next) error {
-					ctx, cancel := context.WithCancelCause(context.Background())
+				func(ctx context.Context, _ cli.CommandMetadata, next cli.Next) error {
+					ctx, cancel := context.WithCancelCause(ctx)
 					cancel(cause)
 					return next(ctx)
 				},
@@ -480,8 +480,8 @@ func TestLifecycleContextErrorsRemainDeterministic(t *testing.T) {
 		cause := errors.New("continued context canceled")
 		application, err := cli.Compile(cli.NewCommand(
 			"tool",
-			cli.WithMiddleware(func(_ context.Context, _ cli.CommandMetadata, next cli.Next) error {
-				ctx, cancel := context.WithCancelCause(context.Background())
+			cli.WithMiddleware(func(ctx context.Context, _ cli.CommandMetadata, next cli.Next) error {
+				ctx, cancel := context.WithCancelCause(ctx)
 				cancel(cause)
 				_ = next(ctx)
 				return nil

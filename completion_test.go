@@ -101,6 +101,9 @@ func TestCompletionCombinesStaticAndExplicitDynamicCandidates(t *testing.T) {
 	if got, want := candidateValues(dynamic), []string{"eu-west-1", "eu-central-1"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("dynamic candidates = %v, want %v", got, want)
 	}
+	if len(dynamic) == 0 {
+		t.Fatal("dynamic candidates are empty")
+	}
 	if dynamic[0].Description != "Europe[31m" {
 		t.Fatalf("sanitized description = %q", dynamic[0].Description)
 	}
