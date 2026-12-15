@@ -6,7 +6,9 @@
 // linking features they do not publish.
 // The dependency-free parser is internal and does not appear in public
 // contracts. The core uses only the standard library, without cgo, external
-// services, hidden workers, signal registration or process exit. Start with
+// services, hidden workers, signal registration or process exit; only the
+// opt-in NotifyContext and Exit helpers register signals or exit, when main
+// calls them. Start with
 // NewCommand and Compile, or CompileCommandSet for direct service commands.
 //
 // Definitions are mutable and require caller synchronization during compilation.

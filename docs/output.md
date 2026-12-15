@@ -8,10 +8,18 @@ Errors go to stderr. `OutputQuiet` suppresses successful records without
 changing execution and still writes errors to stderr. `OutputJSON` writes one
 deterministic versioned envelope to stdout and leaves stderr empty.
 
+`Output.Warn` and `Output.Success` record status lines in call order. Human
+mode writes them to stderr as `Warning: <message>` and `Success: <message>`,
+before any `Error:` line when the command fails. Quiet mode keeps warnings on
+stderr and drops success lines. JSON mode puts warnings, in order, in a
+`warnings` array on both success and error envelopes and drops success lines;
+the field is omitted when there are none. Status lines share the
+1000-record/1-MiB cap with `Info`.
+
 Success envelope:
 
 ```json
-{"schema":"go-cli/v1","ok":true,"data":{"status":"ok"}}
+{"schema":"go-cli/v1","ok":true,"data":{"status":"ok"},"warnings":["3 rows skipped"]}
 ```
 
 Error envelope:

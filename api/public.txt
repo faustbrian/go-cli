@@ -92,6 +92,8 @@ func (option *Option[T]) Short(short rune) *Option[T]
 func (option *Option[T]) State(input Input) ValueState
 func (output *Output) Info(message string) error
 func (output *Output) SetData(value any) error
+func (output *Output) Success(message string) error
+func (output *Output) Warn(message string) error
 func BoolOption(name string) *Option[bool]
 func Compile(root *Command, options ...CompileOption) (*Application, error)
 func CompileCommandSet( 	set CommandSet, 	options ...CompileOption, ) (*CommandSetApplication, error)
@@ -99,6 +101,7 @@ func DurationArgument(name string) *Argument[time.Duration]
 func DurationOption(name string) *Option[time.Duration]
 func EnumArgument(name string, values ...string) *Argument[string]
 func EnumOption(name string, values ...string) *Option[string]
+func Exit(result Result)
 func FloatArgument(name string) *Argument[float64]
 func FloatOption(name string) *Option[float64]
 func IntArgument(name string) *Argument[int64]
@@ -106,6 +109,7 @@ func IntOption(name string) *Option[int64]
 func KeyValuesOption(name string) *Option[map[string]string]
 func NewCommand(name string, options ...CommandOption) *Command
 func NewShutdownController(parent context.Context) (*ShutdownController, error)
+func NotifyContext(parent context.Context) (ctx context.Context, stop context.CancelFunc)
 func StringArgument(name string) *Argument[string]
 func StringOption(name string) *Option[string]
 func StringsArgument(name string) *Argument[[]string]

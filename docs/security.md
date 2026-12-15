@@ -52,7 +52,9 @@ names use the same field-name fallback as the standard encoder.
 
 The core never invokes a shell, expands a path, evaluates command text, opens a
 file, uses `unsafe`, uses cgo, links runtime internals, reads current working
-directory, calls `os.Exit`, registers signals, or starts hidden goroutines.
+directory, calls `os.Exit`, registers signals, or starts hidden goroutines on
+its own. The opt-in `NotifyContext` and `Exit` helpers do so only when `main`
+calls them.
 Commands own file, database, network, retry, idempotency, and TOCTOU policy.
 
 Panic recovery is not enabled. Callbacks should return errors; recovering a

@@ -1,6 +1,9 @@
 package cli_test
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
 	"strings"
 	"testing"
@@ -54,5 +57,48 @@ func TestRequiredDocumentationSetIsPresentAndSubstantive(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// The command guide's Go blocks are copied from executable Examples, so this
+// test requires each block to equal one whole top-level function declaration
+// in example_test.go, keeping every block compiled and output-checked.
+func TestCommandGuideGoBlocksAreExamples(t *testing.T) {
+	t.Parallel()
+
+	guide, err := os.ReadFile("docs/commands.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := os.ReadFile("example_test.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fileSet := token.NewFileSet()
+	file, err := parser.ParseFile(fileSet, "example_test.go", source, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	functions := make(map[string]bool)
+	for _, declaration := range file.Decls {
+		if function, ok := declaration.(*ast.FuncDecl); ok {
+			start := fileSet.Position(function.Pos()).Offset
+			end := fileSet.Position(function.End()).Offset
+			functions[string(source[start:end])] = true
+		}
+	}
+	blocks := 0
+	for _, section := range strings.Split(string(guide), "```go\n")[1:] {
+		block, _, closed := strings.Cut(section, "```")
+		if !closed {
+			t.Fatalf("unterminated Go block: %.80q", section)
+		}
+		blocks++
+		if !functions[strings.TrimSuffix(block, "\n")] {
+			t.Errorf("docs/commands.md Go block is not a whole function in example_test.go:\n%s", block)
+		}
+	}
+	if blocks < 6 {
+		t.Fatalf("docs/commands.md has %d Go blocks, want the documented examples", blocks)
 	}
 }

@@ -119,6 +119,38 @@ func (execution Execution) AssertStderr(testingContext testing.TB, want string) 
 	}
 }
 
+// AssertStdoutContains requires standard output to contain want.
+func (execution Execution) AssertStdoutContains(testingContext testing.TB, want string) {
+	testingContext.Helper()
+	if !strings.Contains(execution.Stdout, want) {
+		testingContext.Fatalf("stdout = %q, want it to contain %q", execution.Stdout, want)
+	}
+}
+
+// AssertStdoutNotContains requires standard output not to contain unwanted.
+func (execution Execution) AssertStdoutNotContains(testingContext testing.TB, unwanted string) {
+	testingContext.Helper()
+	if strings.Contains(execution.Stdout, unwanted) {
+		testingContext.Fatalf("stdout = %q, want it not to contain %q", execution.Stdout, unwanted)
+	}
+}
+
+// AssertStderrContains requires standard error to contain want.
+func (execution Execution) AssertStderrContains(testingContext testing.TB, want string) {
+	testingContext.Helper()
+	if !strings.Contains(execution.Stderr, want) {
+		testingContext.Fatalf("stderr = %q, want it to contain %q", execution.Stderr, want)
+	}
+}
+
+// AssertStderrNotContains requires standard error not to contain unwanted.
+func (execution Execution) AssertStderrNotContains(testingContext testing.TB, unwanted string) {
+	testingContext.Helper()
+	if strings.Contains(execution.Stderr, unwanted) {
+		testingContext.Fatalf("stderr = %q, want it not to contain %q", execution.Stderr, unwanted)
+	}
+}
+
 // AssertCommand requires the selected command's stable name.
 func (execution Execution) AssertCommand(testingContext testing.TB, want string) {
 	testingContext.Helper()

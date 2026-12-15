@@ -7,6 +7,20 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- Add `Output.Warn` and `Output.Success`. Human mode writes `Warning:` and
+  `Success:` lines to stderr, also when the command fails. JSON envelopes
+  carry warnings in a new optional `warnings` array; quiet mode keeps
+  warnings on stderr. Status lines share the existing output record cap.
+- Add the opt-in `NotifyContext` (SIGINT and SIGTERM cancellation) and `Exit`
+  helpers for `main`. The library still never calls them itself.
+- Add `clitest` substring assertions: `AssertStdoutContains`,
+  `AssertStderrContains` and their `NotContains` negations.
+- Document typed options, multiple arguments, subcommands, validation, exit
+  codes and status lines in `docs/commands.md` with executable Examples,
+  including `ExampleWithOptions`.
+
 ## [2.0.0] - 2026-10-22
 
 ### Removed
