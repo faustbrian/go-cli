@@ -50,6 +50,14 @@ derived context. `Close` is idempotent, does not report a forced signal, and
 rejects later signal delivery. Tests call `Signal` directly and never deliver
 real process signals.
 
+For a `main` that needs only graceful cancellation, the opt-in
+`cli.NotifyContext(ctx)` wraps `signal.NotifyContext` for SIGINT and SIGTERM:
+the first signal cancels the context, `Run` returns status 130, and `stop`
+releases the registration so a repeated signal takes the default action.
+`cli.Exit(result)` then calls `os.Exit(result.ExitCode)`. Call `stop` before
+`Exit`, because `os.Exit` skips deferred calls. Nothing in the library calls
+either helper; the executable decides to.
+
 Cleanup runs synchronously with a deadline-bearing context derived through
 `context.WithoutCancel`, so graceful cancellation does not skip release work.
 Cleanup hooks must select on `ctx.Done()` or otherwise return promptly. Go

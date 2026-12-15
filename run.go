@@ -1033,9 +1033,9 @@ func finalizeWithProtection(
 ) Result {
 	var renderErr error
 	if terminalErr != nil {
-		renderErr = renderFailure(streams.Stdout, streams.Stderr, policy, terminalErr)
+		renderErr = renderFailure(streams.Stdout, streams.Stderr, policy, output, terminalErr)
 	} else {
-		renderErr = renderSuccess(streams.Stdout, policy, output)
+		renderErr = renderSuccess(streams.Stdout, streams.Stderr, policy, output)
 	}
 	if renderErr != nil {
 		outputErr := newCallbackErrorWithProtection(
@@ -1089,7 +1089,7 @@ func finalizeSignal(
 	output *Output,
 	kind ErrorKind,
 ) Result {
-	if renderErr := renderSuccess(streams.Stdout, policy, output); renderErr != nil {
+	if renderErr := renderSuccess(streams.Stdout, streams.Stderr, policy, output); renderErr != nil {
 		return failureResult(command, newCallbackError(
 			command, ErrorKindOutput, "render command output", renderErr,
 		))

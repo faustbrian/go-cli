@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
@@ -214,6 +215,133 @@ func TestWriterFailureIsAStableOutputError(t *testing.T) {
 	result = application.Run(context.Background(), cli.Request{Stdout: shortWriter{}})
 	if !errors.Is(result.Err, io.ErrShortWrite) {
 		t.Fatalf("short-write error = %v, want io.ErrShortWrite", result.Err)
+	}
+}
+
+func TestStatusLinesRenderPerOutputMode(t *testing.T) {
+	t.Parallel()
+
+	failure := errors.New("boom")
+	compile := func(t *testing.T, fail bool) *cli.Application {
+		t.Helper()
+		application, err := cli.Compile(cli.NewCommand(
+			"tool",
+			cli.WithHandler(func(_ context.Context, invocation cli.Invocation) error {
+				output := invocation.Output()
+				for _, record := range []func() error{
+					func() error { return output.Info("info") },
+					func() error { return output.Warn("first\x07 warning") },
+					func() error { return output.Success("done\x1b") },
+					func() error { return output.Warn("second") },
+					func() error { return output.SetData("data") },
+				} {
+					if err := record(); err != nil {
+						return err
+					}
+				}
+				if fail {
+					return failure
+				}
+				return nil
+			}),
+		))
+		if err != nil {
+			t.Fatalf("Compile() error = %v", err)
+		}
+		return application
+	}
+	cases := []struct {
+		name       string
+		fail       bool
+		mode       cli.OutputMode
+		wantStdout string
+		wantStderr string
+	}{
+		{
+			name: "human success", mode: cli.OutputHuman,
+			wantStdout: "info\ndata\n",
+			wantStderr: "Warning: first warning\nSuccess: done\nWarning: second\n",
+		},
+		{
+			name: "json success", mode: cli.OutputJSON,
+			wantStdout: `{"schema":"go-cli/v1","ok":true,"data":"data","warnings":["first warning","second"]}` + "\n",
+		},
+		{
+			name: "quiet success", mode: cli.OutputQuiet,
+			wantStderr: "Warning: first warning\nWarning: second\n",
+		},
+		{
+			name: "human failure", fail: true, mode: cli.OutputHuman,
+			wantStderr: "Warning: first warning\nSuccess: done\nWarning: second\n" +
+				"Error: command execution failed: boom\n",
+		},
+		{
+			name: "json failure", fail: true, mode: cli.OutputJSON,
+			wantStdout: `{"schema":"go-cli/v1","ok":false,"error":{"kind":"command",` +
+				`"message":"command execution failed: boom"},"warnings":["first warning","second"]}` + "\n",
+		},
+		{
+			name: "quiet failure", fail: true, mode: cli.OutputQuiet,
+			wantStderr: "Warning: first warning\nWarning: second\nError: command execution failed: boom\n",
+		},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+			var stdout, stderr bytes.Buffer
+			result := compile(t, testCase.fail).Run(context.Background(), cli.Request{
+				Stdout: &stdout, Stderr: &stderr, Output: cli.OutputPolicy{Mode: testCase.mode},
+			})
+			if testCase.fail != errors.Is(result.Err, failure) {
+				t.Fatalf("Run() error = %v, fail = %v", result.Err, testCase.fail)
+			}
+			if stdout.String() != testCase.wantStdout || stderr.String() != testCase.wantStderr {
+				t.Fatalf("stdout = %q, stderr = %q; want %q, %q",
+					stdout.String(), stderr.String(), testCase.wantStdout, testCase.wantStderr)
+			}
+		})
+	}
+}
+
+func TestStatusLinesShareTheOutputRecordLimit(t *testing.T) {
+	t.Parallel()
+
+	for name, record := range map[string]func(*cli.Output) error{
+		"warn":    func(output *cli.Output) error { return output.Warn("") },
+		"success": func(output *cli.Output) error { return output.Success("") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			application, err := cli.Compile(cli.NewCommand(
+				"tool",
+				cli.WithHandler(func(_ context.Context, invocation cli.Invocation) error {
+					for range 999 {
+						if err := invocation.Output().Info(""); err != nil {
+							return err
+						}
+					}
+					if err := record(invocation.Output()); err != nil {
+						return fmt.Errorf("record at limit: %w", err)
+					}
+					return invocation.Output().Info("")
+				}),
+			))
+			if err != nil {
+				t.Fatalf("Compile() error = %v", err)
+			}
+			result := application.Run(context.Background(), cli.Request{})
+			if !errors.Is(result.Err, cli.ErrOutput) || strings.Contains(result.Err.Error(), "record at limit") {
+				t.Fatalf("Run() error = %v, want the record after the status line rejected", result.Err)
+			}
+			var nilOutput *cli.Output
+			if err := record(nilOutput); !errors.Is(err, cli.ErrInternal) {
+				t.Fatalf("nil output error = %v, want ErrInternal", err)
+			}
+			oversized := &cli.Output{}
+			if err := oversized.Warn(strings.Repeat("<", 1<<18)); !errors.Is(err, cli.ErrOutput) {
+				t.Fatalf("escaped JSON size error = %v, want ErrOutput", err)
+			}
+		})
 	}
 }
 

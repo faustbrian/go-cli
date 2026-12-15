@@ -56,3 +56,32 @@ func TestRequiredDocumentationSetIsPresentAndSubstantive(t *testing.T) {
 		})
 	}
 }
+
+// The command guide's Go blocks are copied from executable Examples, so this
+// test keeps every block compiled and output-checked by go test.
+func TestCommandGuideGoBlocksAreExamples(t *testing.T) {
+	t.Parallel()
+
+	guide, err := os.ReadFile("docs/commands.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	examples, err := os.ReadFile("example_test.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	blocks := 0
+	for _, section := range strings.Split(string(guide), "```go\n")[1:] {
+		block, _, closed := strings.Cut(section, "```")
+		if !closed {
+			t.Fatalf("unterminated Go block: %.80q", section)
+		}
+		blocks++
+		if !strings.Contains(string(examples), block) {
+			t.Errorf("docs/commands.md Go block is not an Example in example_test.go:\n%s", block)
+		}
+	}
+	if blocks < 6 {
+		t.Fatalf("docs/commands.md has %d Go blocks, want the documented examples", blocks)
+	}
+}

@@ -11,7 +11,8 @@ remote execution system, terminal form library, or full-screen TUI.
 It does not reflect over structs or methods to discover commands, inject
 controllers, bind models, or register package globals. It does not infer flags
 from environment variables, read a working directory, split command strings,
-expand shell syntax, open files, or call `os.Exit`.
+expand shell syntax, open files, or call `os.Exit` unless `main` opts in
+through `Exit`.
 
 Interactive rendering belongs to `prompts`. Core remains useful with no TTY
 and contains no prompt dependency. Rich tables, animation, progress bars, and

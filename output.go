@@ -45,19 +45,35 @@ type OutputPolicy struct {
 	Width int
 }
 
-// Output buffers invocation success output with synchronized Info/SetData and
-// snapshot operations. Its zero value is usable; do not copy after use. No worker
-// is started and writes after final snapshot are not joined into the response.
-// Values supplied to SetData must remain stable during its traversal/encoding.
-// Secret values are not automatically removed from application success data.
+// Output buffers invocation output with synchronized Info/Warn/Success/SetData
+// and snapshot operations. Its zero value is usable; do not copy after use. No
+// worker is started and writes after final snapshot are not joined into the
+// response. Values supplied to SetData must remain stable during its
+// traversal/encoding. Secret values are not automatically removed from
+// application output.
 type Output struct {
 	mu        sync.Mutex
 	infos     []string
+	statuses  []statusLine
 	dataJSON  json.RawMessage
 	dataHuman string
 	hasData   bool
 	bytes     int
 	dataBytes int
+}
+
+type statusKind uint8
+
+const (
+	statusWarning statusKind = iota + 1
+	statusSuccess
+)
+
+// statusLine retains call order so human stderr interleaves warnings and
+// success lines exactly as the handler recorded them.
+type statusLine struct {
+	kind    statusKind
+	message string
 }
 
 // Info appends a success-only line under the cumulative 1000-record/1-MiB cap.
@@ -71,12 +87,56 @@ func (output *Output) Info(message string) error {
 	output.mu.Lock()
 	defer output.mu.Unlock()
 	renderedBytes := max(len(message), humanStringSize(message))
-	if len(output.infos) >= maximumOutputRecords ||
-		output.bytes+output.dataBytes+renderedBytes > maximumOutputBytes {
-		return newClassifiedError(ErrorKindOutput, "output exceeds configured limit", nil, false)
+	if err := output.admitRecord(renderedBytes); err != nil {
+		return err
 	}
 	output.infos = append(output.infos, message)
 	output.bytes += renderedBytes
+
+	return nil
+}
+
+// Warn appends a warning line under the same cumulative record/byte cap as Info.
+// Human and quiet modes write "Warning: <message>" lines to stderr, including
+// when the command fails, before any error line. JSON mode carries the messages
+// in the envelope's "warnings" array on success and failure and leaves stderr
+// empty. Terminal controls are removed in every mode. Failure leaves prior
+// records intact; nil receivers fail internally and cap failures match ErrOutput.
+func (output *Output) Warn(message string) error {
+	return output.appendStatus(statusWarning, message)
+}
+
+// Success appends a "Success: <message>" line written to stderr in human mode,
+// including when the command later fails. Quiet and JSON modes omit success
+// lines, as they omit Info. It shares the Info/Warn record and byte cap; nil
+// receivers fail internally and cap failures match ErrOutput.
+func (output *Output) Success(message string) error {
+	return output.appendStatus(statusSuccess, message)
+}
+
+func (output *Output) appendStatus(kind statusKind, message string) error {
+	if output == nil {
+		return newInternalError("write through a nil output", nil)
+	}
+	output.mu.Lock()
+	defer output.mu.Unlock()
+	renderedBytes := max(len(message), humanStringSize(message), jsonStringSize(message))
+	if err := output.admitRecord(renderedBytes); err != nil {
+		return err
+	}
+	output.statuses = append(output.statuses, statusLine{kind: kind, message: message})
+	output.bytes += renderedBytes
+
+	return nil
+}
+
+// admitRecord requires output.mu. Info and status lines share one record count
+// so the documented 1000-record cap bounds everything a handler buffers.
+func (output *Output) admitRecord(renderedBytes int) error {
+	if len(output.infos)+len(output.statuses) >= maximumOutputRecords ||
+		output.bytes+output.dataBytes+renderedBytes > maximumOutputBytes {
+		return newClassifiedError(ErrorKindOutput, "output exceeds configured limit", nil, false)
+	}
 
 	return nil
 }
@@ -660,6 +720,7 @@ func outputSizeExceeded(size outputSize) bool {
 
 type outputSnapshot struct {
 	infos     []string
+	statuses  []statusLine
 	dataJSON  json.RawMessage
 	dataHuman string
 	hasData   bool
@@ -674,27 +735,29 @@ func (output *Output) snapshot() outputSnapshot {
 
 	return outputSnapshot{
 		infos:     cloneStrings(output.infos),
+		statuses:  append([]statusLine(nil), output.statuses...),
 		dataJSON:  append(json.RawMessage(nil), output.dataJSON...),
 		dataHuman: output.dataHuman,
 		hasData:   output.hasData,
 	}
 }
 
-func renderSuccess(writer io.Writer, policy OutputPolicy, output *Output) error {
+func renderSuccess(stdout, stderr io.Writer, policy OutputPolicy, output *Output) error {
 	snapshot := output.snapshot()
 	switch policy.Mode {
 	case OutputQuiet:
-		return nil
+		return writeAll(stderr, []byte(renderStatusLines(snapshot.statuses, policy.Mode)))
 	case OutputJSON:
 		envelope := struct {
-			Schema string          `json:"schema"`
-			OK     bool            `json:"ok"`
-			Data   json.RawMessage `json:"data,omitempty"`
-		}{Schema: "go-cli/v1", OK: true}
+			Schema   string          `json:"schema"`
+			OK       bool            `json:"ok"`
+			Data     json.RawMessage `json:"data,omitempty"`
+			Warnings []string        `json:"warnings,omitempty"`
+		}{Schema: "go-cli/v1", OK: true, Warnings: warningMessages(snapshot.statuses)}
 		if snapshot.hasData {
 			envelope.Data = snapshot.dataJSON
 		}
-		return encodeAndWrite(writer, envelope)
+		return encodeAndWrite(stdout, envelope)
 	case OutputHuman:
 		var builder strings.Builder
 		for _, message := range snapshot.infos {
@@ -705,13 +768,49 @@ func renderSuccess(writer io.Writer, policy OutputPolicy, output *Output) error 
 			builder.WriteString(sanitizeTerminalMultiline(snapshot.dataHuman))
 			builder.WriteByte('\n')
 		}
-		return writeAll(writer, []byte(builder.String()))
+		// Both streams are attempted so a broken stderr cannot hide success data.
+		return errors.Join(
+			writeAll(stderr, []byte(renderStatusLines(snapshot.statuses, policy.Mode))),
+			writeAll(stdout, []byte(builder.String())),
+		)
 	default:
 		return newInternalError("invalid output mode", nil)
 	}
 }
 
-func renderFailure(stdout, stderr io.Writer, policy OutputPolicy, failure error) error {
+// renderStatusLines formats the stderr status lines for human and quiet modes;
+// quiet keeps warnings because they are diagnostics, not success output.
+func renderStatusLines(statuses []statusLine, mode OutputMode) string {
+	var builder strings.Builder
+	for _, status := range statuses {
+		switch status.kind {
+		case statusWarning:
+			builder.WriteString("Warning: ")
+		case statusSuccess:
+			if mode != OutputHuman {
+				continue
+			}
+			builder.WriteString("Success: ")
+		}
+		builder.WriteString(sanitizeTerminal(status.message))
+		builder.WriteByte('\n')
+	}
+
+	return builder.String()
+}
+
+func warningMessages(statuses []statusLine) []string {
+	var warnings []string
+	for _, status := range statuses {
+		if status.kind == statusWarning {
+			warnings = append(warnings, sanitizeTerminal(status.message))
+		}
+	}
+
+	return warnings
+}
+
+func renderFailure(stdout, stderr io.Writer, policy OutputPolicy, output *Output, failure error) error {
 	classified := classifiedError(failure)
 	kind := ErrorKindCommand
 	message := sanitizeTerminal(failure.Error())
@@ -719,6 +818,7 @@ func renderFailure(stdout, stderr io.Writer, policy OutputPolicy, failure error)
 		kind = classified.Kind()
 		message = sanitizeTerminal(classified.Error())
 	}
+	statuses := output.snapshot().statuses
 	if policy.Mode == OutputJSON {
 		envelope := struct {
 			Schema string `json:"schema"`
@@ -727,14 +827,15 @@ func renderFailure(stdout, stderr io.Writer, policy OutputPolicy, failure error)
 				Kind    ErrorKind `json:"kind"`
 				Message string    `json:"message"`
 			} `json:"error"`
-		}{Schema: "go-cli/v1", OK: false}
+			Warnings []string `json:"warnings,omitempty"`
+		}{Schema: "go-cli/v1", OK: false, Warnings: warningMessages(statuses)}
 		envelope.Error.Kind = kind
 		envelope.Error.Message = message
 
 		return encodeAndWrite(stdout, envelope)
 	}
 
-	return writeAll(stderr, []byte("Error: "+message+"\n"))
+	return writeAll(stderr, []byte(renderStatusLines(statuses, policy.Mode)+"Error: "+message+"\n"))
 }
 
 func classifiedError(err error) *Error {

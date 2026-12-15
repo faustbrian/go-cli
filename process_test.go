@@ -6,12 +6,17 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"syscall"
 	"testing"
 	"time"
+
+	cli "github.com/faustbrian/go-cli/v2"
 )
 
 func TestExecutableBoundaryMapsOutputStatusAndTermination(t *testing.T) {
@@ -115,5 +120,103 @@ func assertProcessEnvelope(t *testing.T, raw string, ok bool, kind string) {
 	}
 	if envelope.Schema != "go-cli/v1" || envelope.OK != ok || envelope.Error.Kind != kind {
 		t.Fatalf("process envelope = %#v", envelope)
+	}
+}
+
+const processHelperEnvironment = "GO_CLI_PROCESS_HELPER"
+
+// TestProcessHelper is the child side of the NotifyContext and Exit process
+// tests; it does nothing unless a parent test re-executes this test binary.
+func TestProcessHelper(t *testing.T) {
+	switch os.Getenv(processHelperEnvironment) {
+	case "":
+		t.Skip("runs only as a re-executed child process")
+	case "exit":
+		cli.Exit(cli.Result{ExitCode: 7})
+	case "notify":
+		application, err := cli.Compile(cli.NewCommand(
+			"worker",
+			cli.WithHandler(func(ctx context.Context, _ cli.Invocation) error {
+				_, _ = fmt.Fprintln(os.Stderr, "ready")
+				<-ctx.Done()
+				return ctx.Err()
+			}),
+		))
+		if err != nil {
+			cli.Exit(cli.Result{ExitCode: 70})
+		}
+		ctx, stop := cli.NotifyContext(context.Background())
+		result := application.Run(ctx, cli.Request{Stdout: os.Stdout, Stderr: io.Discard})
+		stop()
+		cli.Exit(result)
+	}
+	t.Fatalf("unknown helper mode %q", os.Getenv(processHelperEnvironment))
+}
+
+func processHelper(t *testing.T, mode string) *exec.Cmd {
+	t.Helper()
+	// #nosec G204 G702 -- re-executes this test binary with a fixed test selector.
+	command := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestProcessHelper$", "-test.count=1")
+	command.Env = append(os.Environ(), processHelperEnvironment+"="+mode)
+
+	return command
+}
+
+func TestExitEndsTheProcessWithTheResultStatus(t *testing.T) {
+	t.Parallel()
+
+	err := processHelper(t, "exit").Run()
+	var exitError *exec.ExitError
+	if !errors.As(err, &exitError) || exitError.ExitCode() != 7 {
+		t.Fatalf("helper wait error = %v, want exit status 7", err)
+	}
+}
+
+func TestNotifyContextCancelsRunOnInterruptAndTerminate(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX signal delivery")
+	}
+
+	for _, delivered := range []os.Signal{os.Interrupt, syscall.SIGTERM} {
+		t.Run(delivered.String(), func(t *testing.T) {
+			t.Parallel()
+			command := processHelper(t, "notify")
+			var stdout bytes.Buffer
+			command.Stdout = &stdout
+			stderr, err := command.StderrPipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := command.Start(); err != nil {
+				t.Fatal(err)
+			}
+			ready := make(chan string, 1)
+			go func() {
+				line, _ := bufio.NewReader(stderr).ReadString('\n')
+				ready <- line
+			}()
+			select {
+			case line := <-ready:
+				if line != "ready\n" {
+					_ = command.Process.Kill()
+					t.Fatalf("readiness = %q", line)
+				}
+			case <-time.After(10 * time.Second):
+				_ = command.Process.Kill()
+				t.Fatal("helper did not become ready")
+			}
+			if err := command.Process.Signal(delivered); err != nil {
+				t.Fatal(err)
+			}
+			err = command.Wait()
+			var exitError *exec.ExitError
+			if !errors.As(err, &exitError) || exitError.ExitCode() != 130 {
+				t.Fatalf("helper wait error = %v, stdout = %q; want exit status 130", err, stdout.String())
+			}
+			if stdout.String() != "" {
+				t.Fatalf("stdout = %q, want no success output", stdout.String())
+			}
+		})
 	}
 }

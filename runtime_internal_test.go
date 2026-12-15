@@ -51,6 +51,28 @@ func TestErrorAndExitContractsCoverNilAndEveryClassification(t *testing.T) {
 	}
 }
 
+func TestHumanStatusWriteFailureStillWritesStdout(t *testing.T) {
+	t.Parallel()
+
+	output := &Output{}
+	if err := output.Warn("careful"); err != nil {
+		t.Fatal(err)
+	}
+	if err := output.Info("kept"); err != nil {
+		t.Fatal(err)
+	}
+	var stdout strings.Builder
+	err := renderSuccess(&stdout, writerFunc(func([]byte) (int, error) { return 0, io.ErrClosedPipe }),
+		OutputPolicy{Mode: OutputHuman}, output)
+	if !errors.Is(err, io.ErrClosedPipe) || stdout.String() != "kept\n" {
+		t.Fatalf("render error = %v, stdout = %q", err, stdout.String())
+	}
+	if err := renderSuccess(io.Discard, writerFunc(func([]byte) (int, error) { return 0, io.ErrClosedPipe }),
+		OutputPolicy{Mode: OutputQuiet}, output); !errors.Is(err, io.ErrClosedPipe) {
+		t.Fatalf("quiet stderr error = %v", err)
+	}
+}
+
 func TestOutputBoundariesAreExplicitAndWriterSafe(t *testing.T) {
 	t.Parallel()
 
@@ -75,7 +97,7 @@ func TestOutputBoundariesAreExplicitAndWriterSafe(t *testing.T) {
 	if err := output.SetData(strings.Repeat("x", maximumOutputBytes+1)); !errors.Is(err, ErrOutput) {
 		t.Fatalf("data limit error = %v", err)
 	}
-	if err := renderSuccess(io.Discard, OutputPolicy{Mode: 99}, output); !errors.Is(err, ErrInternal) {
+	if err := renderSuccess(io.Discard, io.Discard, OutputPolicy{Mode: 99}, output); !errors.Is(err, ErrInternal) {
 		t.Fatalf("invalid render mode error = %v", err)
 	}
 	if classifiedError(errors.New("plain")) != nil {

@@ -3,7 +3,9 @@ package clitest_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"slices"
 	"testing"
 
 	cli "github.com/faustbrian/go-cli/v2"
@@ -55,5 +57,54 @@ func TestHarnessAssertsClassifiedFailures(t *testing.T) {
 	execution.AssertExitCode(t, 2)
 	if !errors.Is(execution.Result.Err, cli.ErrUsage) {
 		t.Fatalf("error = %v, want usage", execution.Result.Err)
+	}
+}
+
+// recordingTB keeps assertion failures from stopping the enclosing test.
+type recordingTB struct {
+	testing.TB
+	failures []string
+}
+
+func (recorder *recordingTB) Helper() {}
+
+func (recorder *recordingTB) Fatalf(format string, arguments ...any) {
+	recorder.failures = append(recorder.failures, fmt.Sprintf(format, arguments...))
+}
+
+func TestHarnessContainsAssertions(t *testing.T) {
+	t.Parallel()
+
+	application, err := cli.Compile(cli.NewCommand(
+		"tool",
+		cli.WithHandler(func(_ context.Context, invocation cli.Invocation) error {
+			if err := invocation.Output().Warn("disk nearly full"); err != nil {
+				return err
+			}
+			return invocation.Output().SetData("backup complete in 3s")
+		}),
+	))
+	if err != nil {
+		t.Fatalf("compile command: %v", err)
+	}
+	execution := clitest.Run(t, application, nil)
+	execution.AssertStdoutContains(t, "backup complete")
+	execution.AssertStdoutNotContains(t, "disk")
+	execution.AssertStderrContains(t, "Warning: disk nearly full")
+	execution.AssertStderrNotContains(t, "backup")
+
+	recorder := &recordingTB{TB: t}
+	execution.AssertStdoutContains(recorder, "disk")
+	execution.AssertStdoutNotContains(recorder, "backup")
+	execution.AssertStderrContains(recorder, "backup")
+	execution.AssertStderrNotContains(recorder, "disk")
+	want := []string{
+		`stdout = "backup complete in 3s\n", want it to contain "disk"`,
+		`stdout = "backup complete in 3s\n", want it not to contain "backup"`,
+		`stderr = "Warning: disk nearly full\n", want it to contain "backup"`,
+		`stderr = "Warning: disk nearly full\n", want it not to contain "disk"`,
+	}
+	if !slices.Equal(recorder.failures, want) {
+		t.Fatalf("failures = %q, want %q", recorder.failures, want)
 	}
 }

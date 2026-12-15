@@ -3,7 +3,10 @@ package cli
 import (
 	"context"
 	"errors"
+	"os"
+	"os/signal"
 	"sync"
+	"syscall"
 )
 
 // ErrSignal is the default cancellation cause when no signal cause is supplied.
@@ -113,4 +116,25 @@ func (controller *ShutdownController) Close() {
 	}
 	controller.closed = true
 	controller.cancel(context.Canceled)
+}
+
+// NotifyContext is an opt-in executable-boundary helper for main. It returns a
+// copy of parent that is canceled on the first SIGINT or SIGTERM, so Run
+// reports cancellation with its configured status (130 by default). It calls
+// signal.NotifyContext, which registers process signal handlers and runs a
+// watcher until stop is called. Call stop before Exit, which skips deferred
+// calls, to release them and restore default signal behavior. Later signals are not handled after the first cancellation,
+// so a repeated interrupt terminates the process with the default signal action.
+// Use ShutdownController instead for graceful-then-forced policy or tests.
+// A nil parent panics, as with signal.NotifyContext.
+func NotifyContext(parent context.Context) (ctx context.Context, stop context.CancelFunc) {
+	return signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)
+}
+
+// Exit is an opt-in executable-boundary helper that ends the process with
+// result.ExitCode. Call it only as the last statement of main: os.Exit runs no
+// deferred functions, so release signal registrations, files and other
+// resources before calling it. Library and handler code should return errors.
+func Exit(result Result) {
+	os.Exit(result.ExitCode)
 }

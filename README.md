@@ -121,7 +121,9 @@ application, err := cli.CompileCommandSet(cli.CommandSet{
 as `Command`, while deliberately excluding persistent options and option
 groups from the bounded service-process surface.
 
-`os.Exit` stays in `main`; handlers and library code return errors. Dependencies
+`os.Exit` stays in `main`, directly or through the opt-in `cli.Exit`, with
+`cli.NotifyContext` for SIGINT/SIGTERM cancellation; handlers and library code
+return errors. Dependencies
 are ordinary constructor parameters or captured closures:
 
 ```go

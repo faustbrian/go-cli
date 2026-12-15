@@ -52,6 +52,7 @@ that decision and rationale.
 
 The library never executes a shell, reads environment variables, reads the
 working directory, registers process signals, calls `os.Exit`, or starts hidden
-goroutines. Applications remain responsible for file, network, configuration,
+goroutines on its own. Only the opt-in `NotifyContext` and `Exit` helpers, when
+an executable's `main` calls them, register SIGINT/SIGTERM or exit. Applications remain responsible for file, network, configuration,
 secret-source, and operating-system policy. The repository threat model and
 operational mitigations are in [docs/threat-model.md](docs/threat-model.md).
