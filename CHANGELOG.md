@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-15
+
 ### Added
 
 - Add `Output.Warn` and `Output.Success`. Human mode writes `Warning:` and
@@ -351,7 +353,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Established a 100% mutation-efficacy and 98.5% mutator-coverage release gate
   with explicit reviewed classifications for unexecuted constant mutations.
 
-[Unreleased]: https://github.com/faustbrian/go-cli/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/faustbrian/go-cli/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/faustbrian/go-cli/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/faustbrian/go-cli/compare/v1.2.0...v2.0.0
 [1.2.0]: https://github.com/faustbrian/go-cli/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/faustbrian/go-cli/compare/v1.1.1...v1.1.2

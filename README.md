@@ -31,8 +31,8 @@ tighten hostile-input behavior; v1 is no longer maintained.
 
 The root module is `github.com/faustbrian/go-cli/v2` (stable).
 It requires Go 1.27.0; build with Go 1.27.3 or newer, which fixes GO-2026-6809
-in `crypto/x509`. Pin the `v2.0.0` root tag with
-`go get github.com/faustbrian/go-cli/v2@v2.0.0`; see
+in `crypto/x509`. Pin the `v2.1.0` root tag with
+`go get github.com/faustbrian/go-cli/v2@v2.1.0`; see
 [migrating from v1](docs/migrations.md#go-cli-v1-to-v2).
 Install only the modules your application imports; nested module status and
 migration boundaries remain documented separately.
