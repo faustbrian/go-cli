@@ -52,11 +52,14 @@ real process signals.
 
 For a `main` that needs only graceful cancellation, the opt-in
 `cli.NotifyContext(ctx)` wraps `signal.NotifyContext` for SIGINT and SIGTERM:
-the first signal cancels the context, `Run` returns status 130, and `stop`
-releases the registration so a repeated signal takes the default action.
-`cli.Exit(result)` then calls `os.Exit(result.ExitCode)`. Call `stop` before
-`Exit`, because `os.Exit` skips deferred calls. Nothing in the library calls
-either helper; the executable decides to.
+the first signal cancels the context and `Run` returns status 130. As soon as
+the context is done, the helper releases its signal registration, so a second
+SIGINT or SIGTERM takes the default action and terminates a process whose
+cleanup is stuck. A signal arriving in the brief window before that release is
+absorbed, so a user may need to send it once more. `cli.Exit(result)` calls
+`os.Exit(result.ExitCode)`. Call `stop` before `Exit`, because `os.Exit` skips
+deferred calls. Nothing in the library calls either helper; the executable
+decides to.
 
 Cleanup runs synchronously with a deadline-bearing context derived through
 `context.WithoutCancel`, so graceful cancellation does not skip release work.

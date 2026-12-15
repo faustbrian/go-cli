@@ -149,6 +149,27 @@ func TestProcessHelper(t *testing.T) {
 		result := application.Run(ctx, cli.Request{Stdout: os.Stdout, Stderr: io.Discard})
 		stop()
 		cli.Exit(result)
+	case "stuck-cleanup":
+		application, err := cli.Compile(cli.NewCommand(
+			"worker",
+			cli.WithHandler(func(ctx context.Context, _ cli.Invocation) error {
+				_, _ = fmt.Fprintln(os.Stderr, "ready")
+				<-ctx.Done()
+				return ctx.Err()
+			}),
+			cli.WithCleanup(func(context.Context, cli.Invocation) error {
+				_, _ = fmt.Fprintln(os.Stderr, "cleanup")
+				<-make(chan struct{}) // A cleanup hook that ignores its deadline.
+				return nil
+			}),
+		))
+		if err != nil {
+			cli.Exit(cli.Result{ExitCode: 70})
+		}
+		ctx, stop := cli.NotifyContext(context.Background())
+		result := application.Run(ctx, cli.Request{Stdout: os.Stdout, Stderr: io.Discard})
+		stop()
+		cli.Exit(result)
 	}
 	t.Fatalf("unknown helper mode %q", os.Getenv(processHelperEnvironment))
 }
@@ -216,6 +237,80 @@ func TestNotifyContextCancelsRunOnInterruptAndTerminate(t *testing.T) {
 			}
 			if stdout.String() != "" {
 				t.Fatalf("stdout = %q, want no success output", stdout.String())
+			}
+		})
+	}
+}
+
+func TestNotifyContextSecondSignalTerminatesStuckCleanup(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX signal delivery")
+	}
+
+	for _, delivered := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM} {
+		t.Run(delivered.String(), func(t *testing.T) {
+			t.Parallel()
+			command := processHelper(t, "stuck-cleanup")
+			stderr, err := command.StderrPipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := command.Start(); err != nil {
+				t.Fatal(err)
+			}
+			lines := make(chan string, 2)
+			go func() {
+				reader := bufio.NewReader(stderr)
+				for range 2 {
+					line, _ := reader.ReadString('\n')
+					lines <- line
+				}
+			}()
+			expectLine := func(want string) {
+				t.Helper()
+				select {
+				case line := <-lines:
+					if line != want {
+						_ = command.Process.Kill()
+						t.Fatalf("helper wrote %q, want %q", line, want)
+					}
+				case <-time.After(10 * time.Second):
+					_ = command.Process.Kill()
+					t.Fatalf("helper did not write %q", want)
+				}
+			}
+			expectLine("ready\n")
+			if err := command.Process.Signal(delivered); err != nil {
+				t.Fatal(err)
+			}
+			expectLine("cleanup\n")
+			waited := make(chan error, 1)
+			go func() { waited <- command.Wait() }()
+			// Repeat the second signal: one sent before the registration is
+			// released is absorbed, and the next must take the default action.
+			ticker := time.NewTicker(50 * time.Millisecond)
+			defer ticker.Stop()
+			deadline := time.After(10 * time.Second)
+			for {
+				select {
+				case err := <-waited:
+					var exitError *exec.ExitError
+					if !errors.As(err, &exitError) {
+						t.Fatalf("helper wait error = %v", err)
+					}
+					status, ok := exitError.Sys().(syscall.WaitStatus)
+					if !ok || !status.Signaled() || status.Signal() != delivered {
+						t.Fatalf("helper ended with %v, want termination by %v", err, delivered)
+					}
+					return
+				case <-ticker.C:
+					_ = command.Process.Signal(delivered)
+				case <-deadline:
+					_ = command.Process.Kill()
+					<-waited
+					t.Fatal("second signal did not terminate the process stuck in cleanup")
+				}
 			}
 		})
 	}
