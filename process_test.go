@@ -155,7 +155,7 @@ func TestProcessHelper(t *testing.T) {
 
 func processHelper(t *testing.T, mode string) *exec.Cmd {
 	t.Helper()
-	// #nosec G204 G702 -- re-executes this test binary with a fixed test selector.
+	// #nosec G204,G702 -- re-executes this test binary with a fixed test selector.
 	command := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestProcessHelper$", "-test.count=1")
 	command.Env = append(os.Environ(), processHelperEnvironment+"="+mode)
 
