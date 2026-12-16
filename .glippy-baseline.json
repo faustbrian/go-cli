@@ -2,9 +2,51 @@
   "schema_version": 2,
   "entries": [
     {
+      "rule_id": "context/no-background",
+      "path": "clitest/harness.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "dd4dd060d1068db52a51ddcb8f840c0d49ba16ce834119f631542797a262cd46",
+      "count": 1
+    },
+    {
+      "rule_id": "lifecycle/no-process-control",
+      "path": "cmd/generate-reference/main.go",
+      "message_key": "noprocesscontrol",
+      "source_fingerprint": "d3302dd88cdf06ed3159ec542dba3e1b16ed4ffec4fc65780c66fc50c76736ea",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "cmd/process-fixture/main.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "55f8d7b59799085fb05a85b0e4cab8f2c92fabde83009292d70baf7f4a9dda04",
+      "count": 1
+    },
+    {
       "rule_id": "exit-after-defer",
       "path": "cmd/process-fixture/main.go",
       "message_key": "exit-after-defer",
+      "source_fingerprint": "8be49231b8a2ec99386806456fc9454ffd53de2a9d937a06b3d2a9455333928c",
+      "count": 1
+    },
+    {
+      "rule_id": "lifecycle/no-process-control",
+      "path": "cmd/process-fixture/main.go",
+      "message_key": "noprocesscontrol",
+      "source_fingerprint": "0f3eee03ba7e7db821734166b8e5268598a5ff2e307a80df0bc01a33cf7764e7",
+      "count": 1
+    },
+    {
+      "rule_id": "lifecycle/no-process-control",
+      "path": "cmd/process-fixture/main.go",
+      "message_key": "noprocesscontrol",
+      "source_fingerprint": "80a4e79afbaa857609e1da544d258282aafcae8deb7b2694c088dddeea4fcab0",
+      "count": 2
+    },
+    {
+      "rule_id": "lifecycle/no-process-control",
+      "path": "cmd/process-fixture/main.go",
+      "message_key": "noprocesscontrol",
       "source_fingerprint": "8be49231b8a2ec99386806456fc9454ffd53de2a9d937a06b3d2a9455333928c",
       "count": 1
     },
@@ -44,10 +86,31 @@
       "count": 1
     },
     {
+      "rule_id": "context/no-background",
+      "path": "run.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "5a96acb583d200ae311e1ace0f582e02061808e4004057b385271c698d5f1c41",
+      "count": 1
+    },
+    {
       "rule_id": "nil-flow",
       "path": "runtime_internal_test.go",
       "message_key": "nil-dereference",
       "source_fingerprint": "261c488c5a8f817303452f4da9e49b1d512368fabaa43f2f14505580a6134b96",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-stored-context",
+      "path": "shutdown.go",
+      "message_key": "nostoredcontext",
+      "source_fingerprint": "b81681bbcaf291ee0b90b67395d6bcb855610ff9d134b07488e3799e810f8b56",
+      "count": 1
+    },
+    {
+      "rule_id": "lifecycle/no-process-control",
+      "path": "shutdown.go",
+      "message_key": "noprocesscontrol",
+      "source_fingerprint": "83e8d20ecd65d2632b6e5776e77a98dae55ecf6fe5f3a1000889d764992f8c2c",
       "count": 1
     }
   ]
