@@ -1,0 +1,54 @@
+{
+  "schema_version": 2,
+  "entries": [
+    {
+      "rule_id": "exit-after-defer",
+      "path": "cmd/process-fixture/main.go",
+      "message_key": "exit-after-defer",
+      "source_fingerprint": "8be49231b8a2ec99386806456fc9454ffd53de2a9d937a06b3d2a9455333928c",
+      "count": 1
+    },
+    {
+      "rule_id": "nil-flow",
+      "path": "contracts_internal_test.go",
+      "message_key": "nil-dereference",
+      "source_fingerprint": "1299d5238a940dfce9e1183c86213c50be1a56850c34e9216bed2c174c2a2acc",
+      "count": 1
+    },
+    {
+      "rule_id": "missing-enum-switch-case",
+      "path": "output.go",
+      "message_key": "missing-cases",
+      "source_fingerprint": "1afa3a682fef95df9c7e86421364e27e5e63709e8bd211c780d64eee883d600d",
+      "count": 1
+    },
+    {
+      "rule_id": "missing-enum-switch-case",
+      "path": "output.go",
+      "message_key": "missing-cases",
+      "source_fingerprint": "42c595f6168a09f42bf34401fb454cd229147613d00682e1768a11598c704fbe",
+      "count": 1
+    },
+    {
+      "rule_id": "missing-enum-switch-case",
+      "path": "output.go",
+      "message_key": "missing-cases",
+      "source_fingerprint": "ab4bc69addeeeba641c48c40db0980d1c28ed964331c6206c66d61c97a3fe263",
+      "count": 1
+    },
+    {
+      "rule_id": "missing-enum-switch-case",
+      "path": "output.go",
+      "message_key": "missing-cases",
+      "source_fingerprint": "f1ca65c48d7b1726c2524450291ac7f924e00808e3423a3ba6458eb0c2b77b5f",
+      "count": 1
+    },
+    {
+      "rule_id": "nil-flow",
+      "path": "runtime_internal_test.go",
+      "message_key": "nil-dereference",
+      "source_fingerprint": "261c488c5a8f817303452f4da9e49b1d512368fabaa43f2f14505580a6134b96",
+      "count": 1
+    }
+  ]
+}
