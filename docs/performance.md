@@ -42,10 +42,11 @@ Cross-framework ratios cannot substitute for a stable, current-workspace
 `cli` baseline. A future enforced budget requires a controlled runner,
 representative corpus, justified threshold, and measured variance.
 
-Run the repository benchmark gate from the repository root:
+Run the repository benchmarks from the repository root:
 
 ```sh
-make -f verification/package.mk benchmark
+GOWORK=off go test . -run '^$' -bench Benchmark -benchmem -benchtime=100ms
+GOWORK="$(pwd)/go.work" go test ./benchmarks/... -run '^$' -bench 'BenchmarkEquivalent(Cold|Repeated)Invocation$|BenchmarkParsingFloorFlag$' -benchmem -benchtime=100ms
 ```
 
 Use the [benchmark harness commands](../benchmarks/README.md#run) for behavioral

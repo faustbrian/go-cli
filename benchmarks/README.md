@@ -9,7 +9,7 @@ package is retained separately as a parsing floor because it does not own a
 command graph. The module also preserves differential parser evidence against
 the former Cobra-backed implementation.
 
-The module exists only for Golib engineering verification. It has no supported
+The module exists only for engineering verification. It has no supported
 installation path, public package, semantic-version release, or runtime
 dependency relationship with consumers. Applications should depend on the
 public [`go-cli` module](../README.md), not this harness.
@@ -130,7 +130,6 @@ requirements of the application being built.
 - [Security policy](../SECURITY.md)
 - [Support policy](../SUPPORT.md)
 - [License](../LICENSE)
-- [Golib ecosystem index](https://github.com/faustbrian/go-library-tools/blob/v1.8.4/docs/ecosystem/README.md)
 
-This harness belongs only in the Golib engineering inventory. It must not
-appear in the consumer package catalog.
+This harness is engineering tooling only. It must not appear in a consumer
+package catalog.

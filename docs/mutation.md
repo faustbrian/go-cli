@@ -3,11 +3,9 @@
 [Documentation map](index.md) · [Repository README](../README.md)
 [Next: Operations and deployment recipes](operations.md)
 
-`golib mutation --module .` delegates to the canonical repository runner.
-This is full/release qualification, not an ordinary local or pull-request
-prerequisite. Optional `golib mutation --module . --package .` confines local
-work to the root package, one worker and a twenty-minute deadline. The full
-gate requires exact 100% efficacy and mutator coverage: every viable production mutant must
+Mutation testing is optional release qualification, not an ordinary local or
+pull-request prerequisite, and CI does not run it. A release that selects a
+mutation campaign requires exact 100% efficacy and mutator coverage: every viable production mutant must
 be discovered, executed, and killed.
 
 The test-support package, checked-in reference application, and reference

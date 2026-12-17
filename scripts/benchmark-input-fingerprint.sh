@@ -24,8 +24,7 @@ benchmark_inputs() {
       benchmarks/go.sum \
       benchmarks/competitors.txt \
       scripts/capture-benchmark-evidence.sh \
-      scripts/benchmark-input-fingerprint.sh \
-      verification/package.mk
+      scripts/benchmark-input-fingerprint.sh
   } | LC_ALL=C sort -u
 }
 
