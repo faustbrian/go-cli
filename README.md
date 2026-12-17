@@ -18,10 +18,6 @@ harness. It deliberately does not provide a service container, reflection-based
 discovery, global registration, configuration loading, prompts, logging, or
 telemetry exporters.
 
-For ecosystem-wide package selection, construction, ownership, and lifecycle
-guidance, see the versioned [Golib ecosystem index](https://github.com/faustbrian/go-library-tools/blob/v1.8.4/docs/ecosystem/README.md)
-and its [Tooling family guidance](https://github.com/faustbrian/go-library-tools/blob/v1.8.4/docs/ecosystem/design-language.md#package-families-and-selection).
-
 The root module is stable at v2, follows Semantic Versioning, and requires Go
 1.27.0 or newer. Releases use root `vX.Y.Z` tags. Security corrections are made
 on the supported v2 line and are documented with migration guidance when they
@@ -163,13 +159,11 @@ the [executable harness example](clitest/example_test.go) and
 
 ## Development
 
-`make check` and `make ci` use the published tool pinned in `.golib.yaml` for
-bounded verification, including a targeted concurrent-shutdown/graceful-close
-race. No services or test tags are declared. Base-free checks run fuzz seeds;
-changed-source CI selects active smoke. `make check-full` retains all explicit
-campaigns, reference generation and shell-completion checks. See
-[contributor verification](CONTRIBUTING.md#verification) for isolated tests,
-tool installation and release rehearsal. The producer is Go 1.27.3; module
+Run `scripts/check.sh` for the same checks CI runs. No services or test tags
+are needed. CI also repeats the concurrency and completion tests, checks the
+generated reference and shell completions and runs a short fuzz smoke. See
+[contributor verification](CONTRIBUTING.md#verification) for isolated tests
+and benchmarks. The producer is Go 1.27.3; module
 and API minima remain Go 1.27.0.
 
 ## Documentation
